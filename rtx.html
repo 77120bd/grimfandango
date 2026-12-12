@@ -149,14 +149,14 @@
         }
       });
 
-      // Load both 2K Cycles Path-Traced Lightmaps on UV1 (TEXCOORD_1, invertY = false for glTF!)
-      const lmRoom = new BABYLON.Texture("./lightmaps/lm_room.jpg", scene, false, false);
+      // Load both 2K denoised Cycles Path-Traced Lightmaps on UV1 (TEXCOORD_1, invertY = false for glTF!)
+      const lmRoom = new BABYLON.Texture("./lightmaps/lm_room.jpg?v=2", scene, false, false);
       lmRoom.coordinatesIndex = 1;
-      lmRoom.level = 1.35;
+      lmRoom.level = 1.05;
 
-      const lmFurn = new BABYLON.Texture("./lightmaps/lm_furniture.jpg", scene, false, false);
+      const lmFurn = new BABYLON.Texture("./lightmaps/lm_furniture.jpg?v=2", scene, false, false);
       lmFurn.coordinatesIndex = 1;
-      lmFurn.level = 1.35;
+      lmFurn.level = 1.05;
 
       const matAtlasCache = new Map();
       let boundCount = 0;
@@ -224,7 +224,7 @@
       enterBtn.style.display = "inline-block";
     }
 
-    BABYLON.SceneLoader.Append("./", "manny_office_rtx.glb", scene, setupLoadedScene, (evt) => {
+    BABYLON.SceneLoader.Append("./", "manny_office_rtx.glb?v=2", scene, setupLoadedScene, (evt) => {
       if (evt.lengthComputable) {
         statusEl.textContent = `Loading Cycles RTX office… ${Math.round((evt.loaded / evt.total) * 100)}%`;
       }
