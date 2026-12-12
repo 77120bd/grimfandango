@@ -62,14 +62,14 @@
     scene.clearColor = new BABYLON.Color4(0.02, 0.03, 0.05, 1.0);
     scene.collisionsEnabled = true;
 
-    // Moody noir ambient + subtle reflection env so chrome/brass gleam without washing out shadows
-    scene.ambientColor = new BABYLON.Color3(0.05, 0.045, 0.04);
+    // Dark Film Noir ambient + low reflection env so shadows stay deep and moody
+    scene.ambientColor = new BABYLON.Color3(0.015, 0.018, 0.024);
     scene.createDefaultEnvironment({
       createGround: false,
       createSkybox: false,
       environmentTexture: "https://assets.babylonjs.com/environments/studio.env"
     });
-    scene.environmentIntensity = 0.28;
+    scene.environmentIntensity = 0.09;
 
     // First-Person Walking Camera (Blender X -> Babylon X, Blender Y -> Babylon -Z, Blender Z -> Babylon Y)
     // Start inside Manny's office near the entrance, looking across the desk & computer
@@ -139,56 +139,77 @@
       // Coordinate conversion: Blender (X, Y, Z) -> Babylon glTF (X, Z, -Y)
       scene.lights.slice().forEach((l) => l.dispose());
 
-      // 0. Soft Warm/Cool Indirect Room Bounce (prevents crushed pitch-black shadows while keeping noir mood)
+      // 0. Very faint cool-noir ambient floor bounce (keeps shadows dark & moody!)
       const hemi = new BABYLON.HemisphericLight("RoomBounce", new BABYLON.Vector3(0, 1, 0), scene);
-      hemi.diffuse = new BABYLON.Color3(0.75, 0.58, 0.38);
-      hemi.groundColor = new BABYLON.Color3(0.14, 0.20, 0.30);
-      hemi.intensity = 0.48;
+      hemi.diffuse = new BABYLON.Color3(0.35, 0.28, 0.20);
+      hemi.groundColor = new BABYLON.Color3(0.06, 0.10, 0.18);
+      hemi.intensity = 0.09;
 
-      // 1. Directional Blue Moonlight shining through the two back Venetian-blind windows!
+      // 1. Strong Directional Blue Moonlight streaming through the two back Venetian-blind windows!
       const moon = new BABYLON.DirectionalLight("NoirMoon", new BABYLON.Vector3(-0.34, -0.58, 0.74).normalize(), scene);
       moon.position = new BABYLON.Vector3(1.5, 4.2, -5.8);
-      moon.diffuse  = new BABYLON.Color3(0.32, 0.62, 1.0);
-      moon.specular = new BABYLON.Color3(0.40, 0.70, 1.0);
-      moon.intensity = 5.5;
+      moon.diffuse  = new BABYLON.Color3(0.24, 0.56, 1.0);
+      moon.specular = new BABYLON.Color3(0.35, 0.68, 1.0);
+      moon.intensity = 12.0;
       moon.shadowMinZ = 1.0;
       moon.shadowMaxZ = 16.0;
 
+      // 1b. Cool Blue Window Spill right at the two tall back windows
+      const winL = new BABYLON.SpotLight(
+        "WinSpillL",
+        new BABYLON.Vector3(-1.35, 2.25, -3.15),
+        new BABYLON.Vector3(-0.15, -0.45, 0.88).normalize(),
+        Math.PI * 0.62, 2.2, scene
+      );
+      winL.diffuse = new BABYLON.Color3(0.24, 0.55, 1.0);
+      winL.intensity = 14.0;
+      winL.range = 7.5;
+
+      const winR = new BABYLON.SpotLight(
+        "WinSpillR",
+        new BABYLON.Vector3(1.35, 2.25, -3.15),
+        new BABYLON.Vector3(-0.18, -0.45, 0.87).normalize(),
+        Math.PI * 0.62, 2.2, scene
+      );
+      winR.diffuse = new BABYLON.Color3(0.24, 0.55, 1.0);
+      winR.intensity = 14.0;
+      winR.range = 7.5;
+
       // 2. Warm Golden Chandelier Ceiling Glow (illuminates the 3D starburst ceiling!)
       const chanCeil = new BABYLON.PointLight("ChanCeil", new BABYLON.Vector3(-0.35, 3.16, 0.15), scene);
-      chanCeil.diffuse = new BABYLON.Color3(1.0, 0.70, 0.30);
-      chanCeil.specular = new BABYLON.Color3(1.0, 0.78, 0.42);
-      chanCeil.intensity = 42.0;
-      chanCeil.range = 12.0;
+      chanCeil.diffuse = new BABYLON.Color3(1.0, 0.66, 0.26);
+      chanCeil.specular = new BABYLON.Color3(1.0, 0.74, 0.36);
+      chanCeil.intensity = 22.0;
+      chanCeil.range = 9.0;
 
-      // 3. Warm Chandelier Down Fill (illuminates walls, pilaster, carpet, books & door)
+      // 3. Subtle Warm Chandelier Down Fill (keeps corners & back wall moody Film Noir)
       const chanDown = new BABYLON.PointLight("ChanDown", new BABYLON.Vector3(-0.35, 2.72, 0.15), scene);
-      chanDown.diffuse = new BABYLON.Color3(1.0, 0.78, 0.48);
-      chanDown.intensity = 28.0;
-      chanDown.range = 14.0;
+      chanDown.diffuse = new BABYLON.Color3(1.0, 0.76, 0.44);
+      chanDown.intensity = 7.5;
+      chanDown.range = 10.0;
 
-      // 4. Warm Gooseneck Desk Lamp Pool (centered under lamp shade)
+      // 4. Crisp Warm Gooseneck Desk Lamp Pool (centered under lamp shade)
       const deskSpot = new BABYLON.SpotLight(
         "DeskLampSpot",
         new BABYLON.Vector3(-1.04, 1.08, -0.90),
         new BABYLON.Vector3(0, -1, 0),
-        Math.PI * 0.56, 3.0, scene
+        Math.PI * 0.52, 3.5, scene
       );
-      deskSpot.diffuse = new BABYLON.Color3(1.0, 0.88, 0.58);
-      deskSpot.intensity = 38.0;
-      deskSpot.range = 4.5;
+      deskSpot.diffuse = new BABYLON.Color3(1.0, 0.86, 0.54);
+      deskSpot.intensity = 30.0;
+      deskSpot.range = 3.8;
 
-      // 5. Warm Console Accent Light (illuminating the Art Deco computer arches, gold chevrons & CRT)
-      const conLight = new BABYLON.PointLight("ConsoleAccent", new BABYLON.Vector3(-1.55, 2.05, -1.75), scene);
-      conLight.diffuse = new BABYLON.Color3(1.0, 0.86, 0.62);
-      conLight.intensity = 18.0;
-      conLight.range = 7.5;
+      // 5. Focused Warm Console Accent (highlights the Art Deco gold chevrons & CRT)
+      const conLight = new BABYLON.PointLight("ConsoleAccent", new BABYLON.Vector3(-1.65, 1.95, -1.75), scene);
+      conLight.diffuse = new BABYLON.Color3(1.0, 0.84, 0.58);
+      conLight.intensity = 9.0;
+      conLight.range = 5.5;
 
-      // 6. Cool Fill on Filing Cabinets & Pneumatic Pipe
+      // 6. Very Subtle Cool Rim on Filing Cabinets & Pneumatic Pipe
       const cabFill = new BABYLON.PointLight("CabFill", new BABYLON.Vector3(1.3, 1.65, -1.5), scene);
-      cabFill.diffuse = new BABYLON.Color3(0.55, 0.75, 1.0);
-      cabFill.intensity = 10.0;
-      cabFill.range = 8.0;
+      cabFill.diffuse = new BABYLON.Color3(0.35, 0.60, 1.0);
+      cabFill.intensity = 1.6;
+      cabFill.range = 6.0;
 
       // Crisp moonlight shadows through the Venetian blinds + desk & chairs!
       const sg = new BABYLON.ShadowGenerator(2048, moon);
@@ -206,27 +227,27 @@
       if (BABYLON.SSAO2RenderingPipeline.IsSupported) {
         const ssao = new BABYLON.SSAO2RenderingPipeline("ssao", scene, { ssaoRatio: 0.5, blurRatio: 1.0 }, [camera]);
         ssao.radius = 0.85;
-        ssao.totalStrength = 1.15;
-        ssao.base = 0.05;
+        ssao.totalStrength = 1.35;
+        ssao.base = 0.0;
         ssao.expensiveBlur = true;
         ssao.samples = 16;
         ssao.maxZ = 30;
       }
 
-      // Film-Noir Post-Processing Pipeline (ACES Filmic + Bloom + subtle Noir Vignette)
+      // Film-Noir Post-Processing Pipeline (ACES Filmic + Bloom + Noir Vignette)
       const pipeline = new BABYLON.DefaultRenderingPipeline("noirPipeline", true, scene, [camera]);
       pipeline.samples = 4;
       pipeline.fxaaEnabled = true;
       pipeline.imageProcessingEnabled = true;
       pipeline.imageProcessing.toneMappingEnabled = true;
       pipeline.imageProcessing.toneMappingType = BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
-      pipeline.imageProcessing.exposure = 1.35;
-      pipeline.imageProcessing.contrast = 1.12;
+      pipeline.imageProcessing.exposure = 1.12;
+      pipeline.imageProcessing.contrast = 1.18;
       pipeline.imageProcessing.vignetteEnabled = true;
-      pipeline.imageProcessing.vignetteWeight = 1.4;
+      pipeline.imageProcessing.vignetteWeight = 1.9;
       pipeline.imageProcessing.vignetteStretch = 0.35;
       pipeline.bloomEnabled = true;
-      pipeline.bloomThreshold = 0.80;
+      pipeline.bloomThreshold = 0.78;
       pipeline.bloomWeight = 0.38;
       pipeline.bloomKernel = 56;
 
