@@ -149,64 +149,76 @@
         }
       });
 
-      // Load both 2K despeckled Cycles Path-Traced Lightmaps on UV1 (TEXCOORD_1, invertY = false for glTF!)
+      // HYBRID BEST-OF-BOTH-WORLDS:
+      // 1) Room architecture (ceiling starburst, pilaster, walls, floor) gets true Cycles path-traced bounce (lm_room.jpg)!
+      // 2) Furniture (desk, DOD flyers, chairs, computer, pneumatic pipe, cabinets) gets crisp real-time Film Noir lighting!
       const lmRoom = new BABYLON.Texture("./lightmaps/lm_room.jpg?v=3", scene, false, false);
       lmRoom.coordinatesIndex = 1;
-      lmRoom.level = 1.35;
+      lmRoom.level = 1.45;
 
-      const lmFurn = new BABYLON.Texture("./lightmaps/lm_furniture.jpg?v=3", scene, false, false);
-      lmFurn.coordinatesIndex = 1;
-      lmFurn.level = 1.35;
-
-      const matAtlasCache = new Map();
-      let boundCount = 0;
+      const matRoomCache = new Map();
       scene.meshes.forEach((m) => {
         if (!m.material || m.name.startsWith("COL_")) return;
         const atlas = m.metadata?.gltf?.extras?.lm_atlas || m.parent?.metadata?.gltf?.extras?.lm_atlas;
-        if (!atlas) return;
+        if (atlas !== "room") return;
         if (!m.isVerticesDataPresent(BABYLON.VertexBuffer.UV2Kind)) return;
-        const lmTex = (atlas === "room") ? lmRoom : lmFurn;
-        const key = m.material.uniqueId + "_" + atlas;
-        let mat = matAtlasCache.get(key);
+        const key = m.material.uniqueId + "_room";
+        let mat = matRoomCache.get(key);
         if (!mat) {
-          mat = m.material.clone(m.material.name + "_" + atlas);
-          mat.lightmapTexture = lmTex;
-          // CRITICAL: useLightmapAsShadowmap = true MULTIPLIES albedo * Cycles lightmap (never washes colors white!)
+          mat = m.material.clone(m.material.name + "_room");
+          mat.lightmapTexture = lmRoom;
           mat.useLightmapAsShadowmap = true;
-          matAtlasCache.set(key, mat);
+          matRoomCache.set(key, mat);
         }
         m.material = mat;
-        boundCount++;
       });
-      console.log("Cycles UV2 multiplicative lightmaps bound to", boundCount, "primitives.");
 
-      // Clear raw glTF lights:
-      // 1) Pure neutral white HemisphericLight provides the base diffuse carrier that Cycles lightmaps multiply cleanly against!
-      // 2) Specular-only point/dir lights add live metallic gleam on chrome, brass, glass & DOD flyers as you walk!
+      // Full crisp Film Noir real-time lights (lights furniture vibrantly + combines with Cycles lightmap on room!)
       scene.lights.slice().forEach((l) => l.dispose());
 
-      const baseCarrier = new BABYLON.HemisphericLight("BaseCarrier", new BABYLON.Vector3(0, 1, 0), scene);
-      baseCarrier.diffuse     = new BABYLON.Color3(1.0, 1.0, 1.0);
-      baseCarrier.groundColor = new BABYLON.Color3(0.95, 0.95, 0.95);
-      baseCarrier.specular    = new BABYLON.Color3(0.0, 0.0, 0.0);
-      baseCarrier.intensity   = 1.25;
+      const hemi = new BABYLON.HemisphericLight("RoomBounce", new BABYLON.Vector3(0, 1, 0), scene);
+      hemi.diffuse     = new BABYLON.Color3(0.75, 0.68, 0.56);
+      hemi.groundColor = new BABYLON.Color3(0.28, 0.34, 0.44);
+      hemi.intensity   = 0.55;
 
-      const specChan = new BABYLON.PointLight("SpecChan", new BABYLON.Vector3(0.35, 2.95, -0.15), scene);
-      specChan.diffuse  = new BABYLON.Color3(0.0, 0.0, 0.0);
-      specChan.specular = new BABYLON.Color3(1.0, 0.86, 0.54);
-      specChan.intensity = 24.0;
-      specChan.range = 12.0;
+      const moonDir = new BABYLON.Vector3(0.46, -0.42, -0.78).normalize();
+      const moon = new BABYLON.DirectionalLight("NoirMoon", moonDir, scene);
+      moon.position = new BABYLON.Vector3(-3.2, 4.4, 5.8);
+      moon.diffuse  = new BABYLON.Color3(0.38, 0.64, 1.0);
+      moon.specular = new BABYLON.Color3(0.55, 0.78, 1.0);
+      moon.intensity = 5.2;
 
-      const specMoon = new BABYLON.DirectionalLight("SpecMoon", new BABYLON.Vector3(-0.45, -0.45, -0.75).normalize(), scene);
-      specMoon.diffuse  = new BABYLON.Color3(0.0, 0.0, 0.0);
-      specMoon.specular = new BABYLON.Color3(0.45, 0.72, 1.0);
-      specMoon.intensity = 2.6;
+      const chanCeil = new BABYLON.PointLight("ChanCeil", new BABYLON.Vector3(0.35, 3.25, -0.15), scene);
+      chanCeil.diffuse  = new BABYLON.Color3(1.0, 0.84, 0.48);
+      chanCeil.specular = new BABYLON.Color3(1.0, 0.88, 0.56);
+      chanCeil.intensity = 28.0;
+      chanCeil.range = 11.0;
 
-      const specLamp = new BABYLON.PointLight("SpecLamp", new BABYLON.Vector3(1.04, 1.05, 0.90), scene);
-      specLamp.diffuse  = new BABYLON.Color3(0.0, 0.0, 0.0);
-      specLamp.specular = new BABYLON.Color3(1.0, 0.88, 0.60);
-      specLamp.intensity = 12.0;
-      specLamp.range = 4.0;
+      const chanDown = new BABYLON.PointLight("ChanDown", new BABYLON.Vector3(0.35, 2.72, -0.15), scene);
+      chanDown.diffuse  = new BABYLON.Color3(1.0, 0.88, 0.58);
+      chanDown.specular = new BABYLON.Color3(0.95, 0.88, 0.65);
+      chanDown.intensity = 16.0;
+      chanDown.range = 13.0;
+
+      const deskSpot = new BABYLON.SpotLight(
+        "DeskLampSpot",
+        new BABYLON.Vector3(1.04, 1.06, 0.90),
+        new BABYLON.Vector3(0, -1, 0),
+        Math.PI * 0.58, 3.0, scene
+      );
+      deskSpot.diffuse = new BABYLON.Color3(1.0, 0.86, 0.54);
+      deskSpot.intensity = 34.0;
+      deskSpot.range = 4.0;
+
+      const conLight = new BABYLON.PointLight("ConsoleAccent", new BABYLON.Vector3(1.75, 1.90, 1.35), scene);
+      conLight.diffuse = new BABYLON.Color3(1.0, 0.84, 0.56);
+      conLight.intensity = 10.0;
+      conLight.range = 5.5;
+
+      const pipeFill = new BABYLON.PointLight("PipeCabFill", new BABYLON.Vector3(-0.9, 1.55, 2.15), scene);
+      pipeFill.diffuse = new BABYLON.Color3(0.45, 0.70, 1.0);
+      pipeFill.intensity = 6.5;
+      pipeFill.range = 6.5;
 
       // Subtle ACES Filmic Post-Processing + GlowLayer
       const pipeline = new BABYLON.DefaultRenderingPipeline("rtxPipeline", true, scene, [camera]);
