@@ -25,17 +25,9 @@
     #overlay .btn:hover { background: rgba(216,178,76,0.28); }
     #hud {
       position: fixed; bottom: 14px; left: 16px; z-index: 5;
-      font-size: 0.8rem; color: rgba(232,222,200,0.7); letter-spacing: 0.04em;
+      font-size: 0.8rem; color: rgba(232,222,200,0.65); letter-spacing: 0.04em;
       pointer-events: none; text-shadow: 0 1px 4px #000;
     }
-    #modeBtn {
-      position: fixed; bottom: 12px; right: 16px; z-index: 6;
-      padding: 6px 12px; border: 1px solid rgba(216,178,76,0.55); border-radius: 4px;
-      background: rgba(12,16,22,0.72); color: #e8dec8; font-size: 0.78rem;
-      letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer;
-    }
-    #modeBtn:hover { background: rgba(216,178,76,0.22); }
-    #modeBtn.active { border-color: #f0ece2; background: rgba(235,232,224,0.9); color: #1a1a1a; }
     #crosshair {
       position: fixed; top: 50%; left: 50%; width: 6px; height: 6px;
       margin: -3px 0 0 -3px; border-radius: 50%;
@@ -48,8 +40,7 @@
 <body>
   <canvas id="renderCanvas" tabindex="0"></canvas>
   <div id="crosshair"></div>
-  <div id="hud">WASD / Arrows: Walk &nbsp;•&nbsp; Mouse: Look &nbsp;•&nbsp; Shift: Fast &nbsp;•&nbsp; C: Concept Sketch &nbsp;•&nbsp; ESC: Pause</div>
-  <button id="modeBtn" title="Toggle Charcoal Concept Sketch Mode (C)">Concept Sketch (C)</button>
+  <div id="hud">WASD / Arrows: Walk &nbsp;•&nbsp; Mouse: Look &nbsp;•&nbsp; Shift: Fast &nbsp;•&nbsp; ESC: Pause</div>
   <div id="overlay">
     <h1>Manuel Calavera</h1>
     <p id="status">Loading office…</p>
@@ -452,12 +443,9 @@
 
       let sketchPP = null;
       let sketchOn = false;
-      const modeBtn = document.getElementById("modeBtn");
 
       function setSketchMode(enabled) {
         sketchOn = enabled;
-        modeBtn.classList.toggle("active", sketchOn);
-        modeBtn.textContent = sketchOn ? "Film Noir (C)" : "Concept Sketch (C)";
         if (sketchOn) {
           if (!sketchPP) {
             const gbuf = scene.enableGeometryBufferRenderer(1.0);
@@ -489,10 +477,6 @@
         }
       }
 
-      modeBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        setSketchMode(!sketchOn);
-      });
       window.addEventListener("keydown", (e) => {
         if (e.key === "c" || e.key === "C") setSketchMode(!sketchOn);
       });
