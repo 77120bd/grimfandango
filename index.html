@@ -140,35 +140,51 @@
       hemi.groundColor = new BABYLON.Color3(0.06, 0.10, 0.18);
       hemi.intensity = 0.09;
 
-      // 1. Strong Directional Blue Moonlight streaming through the two back Venetian-blind windows!
-      const moon = new BABYLON.DirectionalLight("NoirMoon", new BABYLON.Vector3(-0.34, -0.58, 0.74).normalize(), scene);
-      moon.position = new BABYLON.Vector3(1.5, 4.2, -5.8);
+      // 1. Strong Directional Blue Moonlight rotated clockwise (further right outside) so beams & blind shadows
+      // rake dramatically across Meche's chair, the desk, the computer, and onto the books wall!
+      const moonDir = new BABYLON.Vector3(-0.60, -0.46, 0.65).normalize();
+      const moon = new BABYLON.DirectionalLight("NoirMoon", moonDir, scene);
+      moon.position = new BABYLON.Vector3(3.8, 3.8, -5.2);
       moon.diffuse  = new BABYLON.Color3(0.24, 0.56, 1.0);
       moon.specular = new BABYLON.Color3(0.35, 0.68, 1.0);
-      moon.intensity = 12.0;
+      moon.intensity = 13.5;
       moon.shadowMinZ = 1.0;
-      moon.shadowMaxZ = 16.0;
+      moon.shadowMaxZ = 18.0;
 
-      // 1b. Cool Blue Window Spill right at the two tall back windows
+      // 1b. Cool Blue Window Spill aligned to the exact same clockwise moonlight angle
       const winL = new BABYLON.SpotLight(
         "WinSpillL",
-        new BABYLON.Vector3(-1.35, 2.25, -3.15),
-        new BABYLON.Vector3(-0.15, -0.45, 0.88).normalize(),
-        Math.PI * 0.62, 2.2, scene
+        new BABYLON.Vector3(-1.25, 2.25, -3.15),
+        moonDir,
+        Math.PI * 0.65, 2.0, scene
       );
       winL.diffuse = new BABYLON.Color3(0.24, 0.55, 1.0);
-      winL.intensity = 14.0;
-      winL.range = 7.5;
+      winL.intensity = 16.0;
+      winL.range = 8.5;
 
       const winR = new BABYLON.SpotLight(
         "WinSpillR",
-        new BABYLON.Vector3(1.35, 2.25, -3.15),
-        new BABYLON.Vector3(-0.18, -0.45, 0.87).normalize(),
-        Math.PI * 0.62, 2.2, scene
+        new BABYLON.Vector3(1.45, 2.25, -3.15),
+        moonDir,
+        Math.PI * 0.65, 2.0, scene
       );
       winR.diffuse = new BABYLON.Color3(0.24, 0.55, 1.0);
-      winR.intensity = 14.0;
-      winR.range = 7.5;
+      winR.intensity = 16.0;
+      winR.range = 8.5;
+
+      // 1c. Simulated Indirect Light Bouncing (floor moonlight bounce + warm desk lamp bounce!)
+      // Lights up the room naturally from reflected surfaces without washing out shadows!
+      const moonBounce = new BABYLON.PointLight("MoonFloorBounce", new BABYLON.Vector3(-0.65, 0.48, 0.15), scene);
+      moonBounce.diffuse = new BABYLON.Color3(0.28, 0.48, 0.85);
+      moonBounce.specular = new BABYLON.Color3(0.10, 0.20, 0.35);
+      moonBounce.intensity = 11.0;
+      moonBounce.range = 10.5;
+
+      const deskBounce = new BABYLON.PointLight("DeskWarmBounce", new BABYLON.Vector3(-1.04, 0.92, -0.90), scene);
+      deskBounce.diffuse = new BABYLON.Color3(1.0, 0.78, 0.45);
+      deskBounce.specular = new BABYLON.Color3(0.35, 0.25, 0.12);
+      deskBounce.intensity = 7.5;
+      deskBounce.range = 7.5;
 
       // 2. Warm Golden Chandelier Ceiling Glow (illuminates the 3D starburst ceiling!)
       const chanCeil = new BABYLON.PointLight("ChanCeil", new BABYLON.Vector3(-0.35, 3.16, 0.15), scene);
@@ -289,10 +305,10 @@
 
       [-1.35, 1.35].forEach((wx, idx) => {
         const beam = BABYLON.MeshBuilder.CreateCylinder(`MoonShaft_${idx}`, {
-          height: 4.8, diameterTop: 1.05, diameterBottom: 2.35, tessellation: 20, openEnded: true
+          height: 5.2, diameterTop: 1.05, diameterBottom: 2.45, tessellation: 20, openEnded: true
         }, scene);
-        beam.position = new BABYLON.Vector3(wx - 0.52, 1.35, -1.65);
-        beam.rotation = new BABYLON.Vector3(0.78, 0.22, -0.24);
+        beam.position = new BABYLON.Vector3(wx - 1.15, 1.25, -1.55);
+        beam.rotation = new BABYLON.Vector3(0.86, 0.42, -0.48);
         beam.material = moonBeamMat;
         beam.isPickable = false;
         beam.checkCollisions = false;
