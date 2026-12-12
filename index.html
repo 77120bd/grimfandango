@@ -574,7 +574,7 @@
       statusEl.textContent = "Drop manny_office.glb here or click below to open it (no server needed):";
       pickBtn.style.display = "inline-block";
     } else {
-      BABYLON.SceneLoader.Append("./", "manny_office.glb?v=2", scene, setupLoadedScene, (evt) => {
+      BABYLON.SceneLoader.Append("./", "manny_office.glb?v=3", scene, setupLoadedScene, (evt) => {
         if (evt.lengthComputable) {
           statusEl.textContent = `Loading office… ${Math.round((evt.loaded / evt.total) * 100)}%`;
         }
