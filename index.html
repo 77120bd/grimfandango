@@ -28,6 +28,19 @@
       font-size: 0.8rem; color: rgba(232,222,200,0.65); letter-spacing: 0.04em;
       pointer-events: none; text-shadow: 0 1px 4px #000;
     }
+    #touchPad {
+      display: none; position: fixed; bottom: 26px; left: 26px; z-index: 8;
+      width: 112px; height: 112px; border-radius: 50%;
+      border: 1.5px solid rgba(216,178,76,0.45);
+      background: radial-gradient(circle, rgba(20,24,30,0.45), rgba(10,12,16,0.22));
+      touch-action: none; user-select: none;
+    }
+    #touchKnob {
+      position: absolute; top: 50%; left: 50%; width: 42px; height: 42px;
+      margin: -21px 0 0 -21px; border-radius: 50%;
+      background: rgba(216,178,76,0.55); border: 1px solid rgba(255,235,175,0.75);
+      pointer-events: none;
+    }
     #crosshair {
       position: fixed; top: 50%; left: 50%; width: 6px; height: 6px;
       margin: -3px 0 0 -3px; border-radius: 50%;
@@ -41,6 +54,7 @@
   <canvas id="renderCanvas" tabindex="0"></canvas>
   <div id="crosshair"></div>
   <div id="hud">WASD / Arrows: Walk &nbsp;•&nbsp; Mouse: Look &nbsp;•&nbsp; Shift: Fast &nbsp;•&nbsp; ESC: Pause</div>
+  <div id="touchPad"><div id="touchKnob"></div></div>
   <div id="overlay">
     <h1>Manuel Calavera</h1>
     <p id="status">Loading office…</p>
@@ -90,17 +104,82 @@
     camera.keysRight = [68, 39]; // D, Right
     camera.attachControl(canvas, true);
 
-    // Shift for faster walk, lock camera Y strictly to eye height so player stays on the carpet
+    // Mobile touch detection & smooth touch controls (touch-only thumbstick + faster swipe-to-look)
+    const isTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
+    const touchPad = document.getElementById("touchPad");
+    const touchKnob = document.getElementById("touchKnob");
+    let moveJoyX = 0, moveJoyY = 0;
+
+    if (isTouch) {
+      document.getElementById("hud").textContent = "Drag thumb-pad: Walk  •  Swipe screen: Look";
+      camera.inputs.addTouch();
+      if (camera.inputs.attached.touch) {
+        camera.inputs.attached.touch.touchAngularSensibility = 3200;
+        camera.inputs.attached.touch.touchMoveSensibility = 1000000; // disable default drag-walk so swipe = pure look
+      }
+      let padTouchId = null;
+      const maxR = 38;
+      touchPad.addEventListener("touchstart", (e) => {
+        e.preventDefault(); e.stopPropagation();
+        if (padTouchId === null && e.changedTouches.length) {
+          padTouchId = e.changedTouches[0].identifier;
+        }
+      }, { passive: false });
+      touchPad.addEventListener("touchmove", (e) => {
+        e.preventDefault(); e.stopPropagation();
+        for (const t of e.changedTouches) {
+          if (t.identifier === padTouchId) {
+            const rect = touchPad.getBoundingClientRect();
+            const dx = t.clientX - (rect.left + rect.width * 0.5);
+            const dy = t.clientY - (rect.top + rect.height * 0.5);
+            const dist = Math.hypot(dx, dy);
+            const clamped = Math.min(dist, maxR);
+            const ang = Math.atan2(dy, dx);
+            const kx = Math.cos(ang) * clamped;
+            const ky = Math.sin(ang) * clamped;
+            touchKnob.style.transform = `translate(${kx}px, ${ky}px)`;
+            moveJoyX = kx / maxR;
+            moveJoyY = -ky / maxR;
+          }
+        }
+      }, { passive: false });
+      function resetPad(e) {
+        for (const t of e.changedTouches) {
+          if (t.identifier === padTouchId) {
+            padTouchId = null;
+            moveJoyX = 0; moveJoyY = 0;
+            touchKnob.style.transform = "translate(0px, 0px)";
+          }
+        }
+      }
+      touchPad.addEventListener("touchend", resetPad);
+      touchPad.addEventListener("touchcancel", resetPad);
+    }
+
+    // Shift for faster walk, lock camera Y strictly to eye height, apply mobile thumbstick movement
     window.addEventListener("keydown", (e) => { if (e.key === "Shift") camera.speed = 0.42; });
     window.addEventListener("keyup",   (e) => { if (e.key === "Shift") camera.speed = 0.22; });
     scene.registerBeforeRender(() => {
+      if (isTouch && (Math.abs(moveJoyX) > 0.05 || Math.abs(moveJoyY) > 0.05)) {
+        const dt = Math.min(engine.getDeltaTime() * 0.001, 0.05);
+        const fwd = camera.getDirection(BABYLON.Axis.Z);
+        fwd.y = 0; fwd.normalize();
+        const right = BABYLON.Vector3.Cross(BABYLON.Axis.Y, fwd).normalize();
+        const vel = fwd.scale(moveJoyY).add(right.scale(moveJoyX)).scale(2.1 * dt);
+        camera.cameraDirection.addInPlace(vel);
+      }
       camera.position.y = EYE_HEIGHT;
     });
 
-    // Pointer-lock + keyboard focus management so WASD works immediately on Enter Office
+    // Pointer-lock + keyboard focus management (instant enter on mobile without pointer lock)
     function lockPointer() {
       canvas.focus();
-      canvas.requestPointerLock?.();
+      if (isTouch) {
+        overlay.classList.add("hidden");
+        touchPad.style.display = "block";
+      } else {
+        canvas.requestPointerLock?.();
+      }
     }
     enterBtn.addEventListener("click", (e) => { e.stopPropagation(); lockPointer(); });
     pickBtn.addEventListener("click",  (e) => { e.stopPropagation(); fileInput.click(); });
