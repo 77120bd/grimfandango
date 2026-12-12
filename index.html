@@ -90,8 +90,8 @@
     camera.keysRight = [68, 39]; // D, Right
     camera.attachControl(canvas, true);
 
-    // Mobile touch detection: Babylon.js built-in dual VirtualJoysticks (left = walk, right = look)
-    const isTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
+    // Only enable touch VirtualJoysticks on actual mobile/tablet screens (never desktops/laptops with a mouse!)
+    const isTouch = window.matchMedia("(pointer: coarse)").matches;
     let leftJoy = null, rightJoy = null;
 
     if (isTouch) {
