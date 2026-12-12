@@ -25,9 +25,17 @@
     #overlay .btn:hover { background: rgba(216,178,76,0.28); }
     #hud {
       position: fixed; bottom: 14px; left: 16px; z-index: 5;
-      font-size: 0.8rem; color: rgba(232,222,200,0.65); letter-spacing: 0.04em;
+      font-size: 0.8rem; color: rgba(232,222,200,0.7); letter-spacing: 0.04em;
       pointer-events: none; text-shadow: 0 1px 4px #000;
     }
+    #modeBtn {
+      position: fixed; bottom: 12px; right: 16px; z-index: 6;
+      padding: 6px 12px; border: 1px solid rgba(216,178,76,0.55); border-radius: 4px;
+      background: rgba(12,16,22,0.72); color: #e8dec8; font-size: 0.78rem;
+      letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer;
+    }
+    #modeBtn:hover { background: rgba(216,178,76,0.22); }
+    #modeBtn.active { border-color: #f0ece2; background: rgba(235,232,224,0.9); color: #1a1a1a; }
     #crosshair {
       position: fixed; top: 50%; left: 50%; width: 6px; height: 6px;
       margin: -3px 0 0 -3px; border-radius: 50%;
@@ -40,7 +48,8 @@
 <body>
   <canvas id="renderCanvas" tabindex="0"></canvas>
   <div id="crosshair"></div>
-  <div id="hud">WASD / Arrows: Walk &nbsp;•&nbsp; Mouse: Look &nbsp;•&nbsp; Shift: Fast &nbsp;•&nbsp; ESC: Pause</div>
+  <div id="hud">WASD / Arrows: Walk &nbsp;•&nbsp; Mouse: Look &nbsp;•&nbsp; Shift: Fast &nbsp;•&nbsp; C: Concept Sketch &nbsp;•&nbsp; ESC: Pause</div>
+  <button id="modeBtn" title="Toggle Charcoal Concept Sketch Mode (C)">Concept Sketch (C)</button>
   <div id="overlay">
     <h1>Manuel Calavera</h1>
     <p id="status">Loading office…</p>
@@ -302,6 +311,190 @@
         chanCeil.intensity = 30.0 + Math.sin(t * 1.3) * 0.8;
         deskSpot.intensity = 32.0 + Math.sin(t * 2.1) * 0.6;
         conLight.intensity = 8.5 + Math.sin(t * 5.5) * 0.25;
+      });
+
+      // =========================================================================
+      // OPTIONAL CONCEPT ART / CHARCOAL SKETCH MODE (inspired by Peter Chan's art)
+      // Toggle anytime with 'C' or the bottom-right button!
+      // =========================================================================
+      BABYLON.Effect.ShadersStore["charcoalSketchFragmentShader"] = `
+        precision highp float;
+        varying vec2 vUV;
+        uniform sampler2D textureSampler;
+        uniform sampler2D depthSampler;
+        uniform sampler2D normalSampler;
+        uniform vec2 screenSize;
+
+        float hash(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+
+        float noise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          float a = hash(i);
+          float b = hash(i + vec2(1.0, 0.0));
+          float c = hash(i + vec2(0.0, 1.0));
+          float d = hash(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+
+        float fbm(vec2 p) {
+          float v = 0.0, a = 0.5;
+          for (int i = 0; i < 4; i++) {
+            v += a * noise(p);
+            p *= 2.03;
+            a *= 0.5;
+          }
+          return v;
+        }
+
+        float luma(vec3 c) {
+          return dot(c, vec3(0.299, 0.587, 0.114));
+        }
+
+        void main(void) {
+          vec2 texel = 1.0 / screenSize;
+          vec2 px = vUV * screenSize;
+
+          // Subtle hand-drawn paper-tooth wobble on coordinates
+          vec2 wob = vec2(
+            noise(px * 0.045) - 0.5,
+            noise(px * 0.045 + vec2(17.3, 9.1)) - 0.5
+          ) * texel * 1.65;
+          vec2 uv = clamp(vUV + wob, texel, 1.0 - texel);
+
+          vec3 col = texture2D(textureSampler, uv).rgb;
+          float L = luma(col);
+
+          // Lift midtones & highlights like bright charcoal paper under window light
+          float tone = pow(clamp(L * 1.48 + 0.03, 0.0, 1.0), 0.72);
+
+          // 3x3 Sobel on Depth + Normal + Luminance for crisp hand-drawn graphite outlines
+          float dTL = texture2D(depthSampler, uv + texel * vec2(-1.0,  1.0)).r;
+          float dT  = texture2D(depthSampler, uv + texel * vec2( 0.0,  1.0)).r;
+          float dTR = texture2D(depthSampler, uv + texel * vec2( 1.0,  1.0)).r;
+          float dL  = texture2D(depthSampler, uv + texel * vec2(-1.0,  0.0)).r;
+          float dR  = texture2D(depthSampler, uv + texel * vec2( 1.0,  0.0)).r;
+          float dBL = texture2D(depthSampler, uv + texel * vec2(-1.0, -1.0)).r;
+          float dB  = texture2D(depthSampler, uv + texel * vec2( 0.0, -1.0)).r;
+          float dBR = texture2D(depthSampler, uv + texel * vec2( 1.0, -1.0)).r;
+
+          float gxD = -dTL - 2.0*dL - dBL + dTR + 2.0*dR + dBR;
+          float gyD = -dTL - 2.0*dT - dTR + dBL + 2.0*dB + dBR;
+          float edgeDepth = clamp(sqrt(gxD*gxD + gyD*gyD) * 42.0, 0.0, 1.0);
+
+          vec3 nTL = texture2D(normalSampler, uv + texel * vec2(-1.0,  1.0)).rgb;
+          vec3 nT  = texture2D(normalSampler, uv + texel * vec2( 0.0,  1.0)).rgb;
+          vec3 nTR = texture2D(normalSampler, uv + texel * vec2( 1.0,  1.0)).rgb;
+          vec3 nL  = texture2D(normalSampler, uv + texel * vec2(-1.0,  0.0)).rgb;
+          vec3 nR  = texture2D(normalSampler, uv + texel * vec2( 1.0,  0.0)).rgb;
+          vec3 nBL = texture2D(normalSampler, uv + texel * vec2(-1.0, -1.0)).rgb;
+          vec3 nB  = texture2D(normalSampler, uv + texel * vec2( 0.0, -1.0)).rgb;
+          vec3 nBR = texture2D(normalSampler, uv + texel * vec2( 1.0, -1.0)).rgb;
+
+          vec3 gxN = -nTL - 2.0*nL - nBL + nTR + 2.0*nR + nBR;
+          vec3 gyN = -nTL - 2.0*nT - nTR + nBL + 2.0*nB + nBR;
+          float edgeNorm = smoothstep(0.28, 0.95, length(gxN) + length(gyN));
+
+          float lTL = luma(texture2D(textureSampler, uv + texel * vec2(-1.0,  1.0)).rgb);
+          float lTR = luma(texture2D(textureSampler, uv + texel * vec2( 1.0,  1.0)).rgb);
+          float lBL = luma(texture2D(textureSampler, uv + texel * vec2(-1.0, -1.0)).rgb);
+          float lBR = luma(texture2D(textureSampler, uv + texel * vec2( 1.0, -1.0)).rgb);
+          float edgeLuma = smoothstep(0.10, 0.42, abs(lTL - lBR) + abs(lTR - lBL));
+
+          float outline = clamp(max(max(edgeDepth, edgeNorm * 0.85), edgeLuma * 0.65), 0.0, 1.0);
+
+          // Fine toothy sketch paper grain + soft charcoal smudge variation
+          float paperTooth = fbm(px * 0.32) * 0.12 + noise(px * 0.95) * 0.06;
+          float smudge = fbm(px * 0.025) * 0.14 - 0.07;
+
+          // Multi-layer directional charcoal hatching (denser in midtones & dark shadows)
+          vec2 h1 = vec2(px.x * 0.707 + px.y * 0.707, -px.x * 0.707 + px.y * 0.707);
+          vec2 h2 = vec2(px.x * 0.707 - px.y * 0.707,  px.x * 0.707 + px.y * 0.707);
+          float stroke1 = noise(vec2(h1.x * 0.08, h1.y * 0.62));
+          float stroke2 = noise(vec2(h2.x * 0.07, h2.y * 0.58));
+          float strokeH = noise(vec2(px.x * 0.06, px.y * 0.55));
+
+          float shade = clamp(tone + smudge, 0.0, 1.0);
+          float hatch = 1.0;
+          if (shade < 0.78) {
+            float w1 = smoothstep(0.78, 0.42, shade);
+            hatch *= mix(1.0, 0.74 + 0.26 * stroke1, w1);
+          }
+          if (shade < 0.48) {
+            float w2 = smoothstep(0.48, 0.18, shade);
+            hatch *= mix(1.0, 0.62 + 0.38 * stroke2, w2);
+          }
+          if (shade < 0.26) {
+            float w3 = smoothstep(0.26, 0.05, shade);
+            hatch *= mix(1.0, 0.52 + 0.48 * strokeH, w3);
+          }
+
+          // Combine velvety charcoal shading + paper tooth + hand-drawn graphite outlines
+          float val = clamp(shade * hatch + paperTooth - 0.05, 0.05, 0.96);
+          val = mix(val, 0.07 + 0.06 * noise(px * 0.6), outline * 0.88);
+
+          // Warm archival sketch-paper tint (like Peter Chan's graphite & charcoal concept art)
+          vec3 paperTint = vec3(0.95, 0.94, 0.91);
+          vec3 graphite  = vec3(0.11, 0.11, 0.12);
+          vec3 finalCol  = mix(graphite, paperTint, val);
+
+          // Soft charcoal border vignette
+          vec2 d = (vUV - 0.5) * 1.45;
+          float vig = 1.0 - smoothstep(0.55, 1.25, dot(d, d)) * 0.35;
+          gl_FragColor = vec4(finalCol * vig, 1.0);
+        }
+      `;
+
+      let sketchPP = null;
+      let sketchOn = false;
+      const modeBtn = document.getElementById("modeBtn");
+
+      function setSketchMode(enabled) {
+        sketchOn = enabled;
+        modeBtn.classList.toggle("active", sketchOn);
+        modeBtn.textContent = sketchOn ? "Film Noir (C)" : "Concept Sketch (C)";
+        if (sketchOn) {
+          if (!sketchPP) {
+            const gbuf = scene.enableGeometryBufferRenderer(1.0);
+            sketchPP = new BABYLON.PostProcess(
+              "charcoalSketch",
+              "charcoalSketch",
+              ["screenSize"],
+              ["depthSampler", "normalSampler"],
+              1.0,
+              camera
+            );
+            sketchPP.onApply = (effect) => {
+              effect.setFloat2("screenSize", engine.getRenderWidth(), engine.getRenderHeight());
+              if (gbuf) {
+                const mrt = gbuf.getGBuffer();
+                if (mrt && mrt.textures.length >= 2) {
+                  effect.setTexture("depthSampler", mrt.textures[0]);
+                  effect.setTexture("normalSampler", mrt.textures[1]);
+                }
+              }
+            };
+          } else {
+            camera.attachPostProcess(sketchPP);
+          }
+          glow.intensity = 0.05;
+        } else {
+          if (sketchPP) camera.detachPostProcess(sketchPP);
+          glow.intensity = 0.28;
+        }
+      }
+
+      modeBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setSketchMode(!sketchOn);
+      });
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "c" || e.key === "C") setSketchMode(!sketchOn);
       });
 
       pickBtn.style.display = "none";
