@@ -38,7 +38,7 @@
   <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
 </head>
 <body>
-  <canvas id="renderCanvas"></canvas>
+  <canvas id="renderCanvas" tabindex="0"></canvas>
   <div id="crosshair"></div>
   <div id="hud">WASD / Arrows: Walk &nbsp;•&nbsp; Mouse: Look &nbsp;•&nbsp; Shift: Fast &nbsp;•&nbsp; ESC: Pause</div>
   <div id="overlay">
@@ -102,14 +102,18 @@
       camera.position.y = EYE_HEIGHT;
     });
 
-    // Pointer-lock management
-    function lockPointer() { canvas.requestPointerLock?.(); }
+    // Pointer-lock + keyboard focus management so WASD works immediately on Enter Office
+    function lockPointer() {
+      canvas.focus();
+      canvas.requestPointerLock?.();
+    }
     enterBtn.addEventListener("click", (e) => { e.stopPropagation(); lockPointer(); });
     pickBtn.addEventListener("click",  (e) => { e.stopPropagation(); fileInput.click(); });
     overlay.addEventListener("click",  () => { if (enterBtn.style.display !== "none") lockPointer(); });
     document.addEventListener("pointerlockchange", () => {
       if (document.pointerLockElement === canvas) {
         overlay.classList.add("hidden");
+        canvas.focus();
       } else {
         overlay.classList.remove("hidden");
       }
