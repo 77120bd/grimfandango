@@ -62,14 +62,14 @@
     scene.clearColor = new BABYLON.Color4(0.02, 0.03, 0.05, 1.0);
     scene.collisionsEnabled = true;
 
-    // Dark noir ambient + subtle reflection env (low intensity so it NEVER washes out noir shadows!)
-    scene.ambientColor = new BABYLON.Color3(0.015, 0.018, 0.025);
+    // Moody noir ambient + subtle reflection env so chrome/brass gleam without washing out shadows
+    scene.ambientColor = new BABYLON.Color3(0.05, 0.045, 0.04);
     scene.createDefaultEnvironment({
       createGround: false,
       createSkybox: false,
       environmentTexture: "https://assets.babylonjs.com/environments/studio.env"
     });
-    scene.environmentIntensity = 0.06;
+    scene.environmentIntensity = 0.28;
 
     // First-Person Walking Camera (Blender X -> Babylon X, Blender Y -> Babylon -Z, Blender Z -> Babylon Y)
     // Start inside Manny's office near the entrance, looking across the desk & computer
@@ -135,50 +135,56 @@
       // Coordinate conversion: Blender (X, Y, Z) -> Babylon glTF (X, Z, -Y)
       scene.lights.slice().forEach((l) => l.dispose());
 
+      // 0. Soft Warm/Cool Indirect Room Bounce (prevents crushed pitch-black shadows while keeping noir mood)
+      const hemi = new BABYLON.HemisphericLight("RoomBounce", new BABYLON.Vector3(0, 1, 0), scene);
+      hemi.diffuse = new BABYLON.Color3(0.75, 0.58, 0.38);
+      hemi.groundColor = new BABYLON.Color3(0.14, 0.20, 0.30);
+      hemi.intensity = 0.48;
+
       // 1. Directional Blue Moonlight shining through the two back Venetian-blind windows!
       const moon = new BABYLON.DirectionalLight("NoirMoon", new BABYLON.Vector3(-0.34, -0.58, 0.74).normalize(), scene);
       moon.position = new BABYLON.Vector3(1.5, 4.2, -5.8);
-      moon.diffuse  = new BABYLON.Color3(0.28, 0.58, 1.0);
-      moon.specular = new BABYLON.Color3(0.35, 0.65, 1.0);
-      moon.intensity = 2.6;
+      moon.diffuse  = new BABYLON.Color3(0.32, 0.62, 1.0);
+      moon.specular = new BABYLON.Color3(0.40, 0.70, 1.0);
+      moon.intensity = 5.5;
       moon.shadowMinZ = 1.0;
       moon.shadowMaxZ = 16.0;
 
       // 2. Warm Golden Chandelier Ceiling Glow (illuminates the 3D starburst ceiling!)
       const chanCeil = new BABYLON.PointLight("ChanCeil", new BABYLON.Vector3(-0.35, 3.16, 0.15), scene);
-      chanCeil.diffuse = new BABYLON.Color3(1.0, 0.68, 0.28);
-      chanCeil.specular = new BABYLON.Color3(1.0, 0.75, 0.40);
-      chanCeil.intensity = 5.5;
-      chanCeil.range = 8.5;
+      chanCeil.diffuse = new BABYLON.Color3(1.0, 0.70, 0.30);
+      chanCeil.specular = new BABYLON.Color3(1.0, 0.78, 0.42);
+      chanCeil.intensity = 42.0;
+      chanCeil.range = 12.0;
 
-      // 3. Warm Chandelier Down Fill
+      // 3. Warm Chandelier Down Fill (illuminates walls, pilaster, carpet, books & door)
       const chanDown = new BABYLON.PointLight("ChanDown", new BABYLON.Vector3(-0.35, 2.72, 0.15), scene);
       chanDown.diffuse = new BABYLON.Color3(1.0, 0.78, 0.48);
-      chanDown.intensity = 2.2;
-      chanDown.range = 9.0;
+      chanDown.intensity = 28.0;
+      chanDown.range = 14.0;
 
-      // 4. Warm Gooseneck Desk Lamp Pool (centered under lamp shade at Blender (-1.04, 0.90, 1.06))
+      // 4. Warm Gooseneck Desk Lamp Pool (centered under lamp shade)
       const deskSpot = new BABYLON.SpotLight(
         "DeskLampSpot",
-        new BABYLON.Vector3(-1.04, 1.06, -0.90),
+        new BABYLON.Vector3(-1.04, 1.08, -0.90),
         new BABYLON.Vector3(0, -1, 0),
-        Math.PI * 0.48, 4.0, scene
+        Math.PI * 0.56, 3.0, scene
       );
-      deskSpot.diffuse = new BABYLON.Color3(1.0, 0.86, 0.56);
-      deskSpot.intensity = 5.0;
-      deskSpot.range = 3.5;
+      deskSpot.diffuse = new BABYLON.Color3(1.0, 0.88, 0.58);
+      deskSpot.intensity = 38.0;
+      deskSpot.range = 4.5;
 
-      // 5. Warm Console Accent Light (illuminating the Art Deco computer arches & CRT)
-      const conLight = new BABYLON.PointLight("ConsoleAccent", new BABYLON.Vector3(-1.55, 2.15, -1.95), scene);
+      // 5. Warm Console Accent Light (illuminating the Art Deco computer arches, gold chevrons & CRT)
+      const conLight = new BABYLON.PointLight("ConsoleAccent", new BABYLON.Vector3(-1.55, 2.05, -1.75), scene);
       conLight.diffuse = new BABYLON.Color3(1.0, 0.86, 0.62);
-      conLight.intensity = 2.4;
-      conLight.range = 5.5;
+      conLight.intensity = 18.0;
+      conLight.range = 7.5;
 
-      // 6. Subtle Cool Fill on Filing Cabinets & Pneumatic Pipe
+      // 6. Cool Fill on Filing Cabinets & Pneumatic Pipe
       const cabFill = new BABYLON.PointLight("CabFill", new BABYLON.Vector3(1.3, 1.65, -1.5), scene);
-      cabFill.diffuse = new BABYLON.Color3(0.45, 0.65, 1.0);
-      cabFill.intensity = 0.9;
-      cabFill.range = 6.5;
+      cabFill.diffuse = new BABYLON.Color3(0.55, 0.75, 1.0);
+      cabFill.intensity = 10.0;
+      cabFill.range = 8.0;
 
       // Crisp moonlight shadows through the Venetian blinds + desk & chairs!
       const sg = new BABYLON.ShadowGenerator(2048, moon);
@@ -196,28 +202,28 @@
       if (BABYLON.SSAO2RenderingPipeline.IsSupported) {
         const ssao = new BABYLON.SSAO2RenderingPipeline("ssao", scene, { ssaoRatio: 0.5, blurRatio: 1.0 }, [camera]);
         ssao.radius = 0.85;
-        ssao.totalStrength = 1.65;
-        ssao.base = 0.0;
+        ssao.totalStrength = 1.15;
+        ssao.base = 0.05;
         ssao.expensiveBlur = true;
         ssao.samples = 16;
         ssao.maxZ = 30;
       }
 
-      // Film-Noir Post-Processing Pipeline (ACES Filmic + Bloom + Noir Vignette)
+      // Film-Noir Post-Processing Pipeline (ACES Filmic + Bloom + subtle Noir Vignette)
       const pipeline = new BABYLON.DefaultRenderingPipeline("noirPipeline", true, scene, [camera]);
       pipeline.samples = 4;
       pipeline.fxaaEnabled = true;
       pipeline.imageProcessingEnabled = true;
       pipeline.imageProcessing.toneMappingEnabled = true;
       pipeline.imageProcessing.toneMappingType = BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
-      pipeline.imageProcessing.exposure = 1.05;
-      pipeline.imageProcessing.contrast = 1.18;
+      pipeline.imageProcessing.exposure = 1.35;
+      pipeline.imageProcessing.contrast = 1.12;
       pipeline.imageProcessing.vignetteEnabled = true;
-      pipeline.imageProcessing.vignetteWeight = 2.2;
+      pipeline.imageProcessing.vignetteWeight = 1.4;
       pipeline.imageProcessing.vignetteStretch = 0.35;
       pipeline.bloomEnabled = true;
-      pipeline.bloomThreshold = 0.75;
-      pipeline.bloomWeight = 0.42;
+      pipeline.bloomThreshold = 0.80;
+      pipeline.bloomWeight = 0.38;
       pipeline.bloomKernel = 56;
 
       pickBtn.style.display = "none";
