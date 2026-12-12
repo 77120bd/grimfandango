@@ -200,17 +200,17 @@
       moon.shadowMinZ = 1.0;
       moon.shadowMaxZ = 20.0;
 
-      // 2. Warm Golden Chandelier Ceiling Glow (anchored directly above Chandelier_Tier1!)
+      // 2. Warm Golden-Yellow Chandelier Ceiling Glow (anchored directly above Chandelier_Tier1!)
       const chanCeil = new BABYLON.PointLight("ChanCeil", new BABYLON.Vector3(chanPos.x, chanPos.y + 0.24, chanPos.z), scene);
-      chanCeil.diffuse  = new BABYLON.Color3(1.0, 0.70, 0.32);
-      chanCeil.specular = new BABYLON.Color3(1.0, 0.78, 0.44);
+      chanCeil.diffuse  = new BABYLON.Color3(1.0, 0.84, 0.48);
+      chanCeil.specular = new BABYLON.Color3(1.0, 0.88, 0.56);
       chanCeil.intensity = 30.0;
       chanCeil.range = 10.5;
 
-      // 3. Warm Chandelier Down Fill (illuminates plaster walls, pilaster, books, door & carpet!)
+      // 3. Warm Yellow-Gold Chandelier Down Fill (illuminates ochre plaster walls, pilaster, books, door & carpet!)
       const chanDown = new BABYLON.PointLight("ChanDown", new BABYLON.Vector3(chanPos.x, chanPos.y - 0.26, chanPos.z), scene);
-      chanDown.diffuse  = new BABYLON.Color3(1.0, 0.78, 0.48);
-      chanDown.specular = new BABYLON.Color3(0.95, 0.80, 0.55);
+      chanDown.diffuse  = new BABYLON.Color3(1.0, 0.88, 0.58);
+      chanDown.specular = new BABYLON.Color3(0.95, 0.88, 0.65);
       chanDown.intensity = 18.0;
       chanDown.range = 13.0;
 
