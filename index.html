@@ -157,6 +157,40 @@
         }
       });
 
+      // =========================================================================
+      // CYCLES PATH-TRACED UV2 LIGHTMAPS (lm_room.jpg & lm_furniture.jpg)
+      // Binds baked Cycles ray-traced GI + soft shadows to UV1 (TEXCOORD_1)!
+      // =========================================================================
+      const useLightmaps = (window.location.protocol !== "file:");
+      let lmRoom = null, lmFurn = null;
+      if (useLightmaps) {
+        lmRoom = new BABYLON.Texture("./lightmaps/lm_room.jpg", scene, false, false);
+        lmRoom.coordinatesIndex = 1;
+        lmRoom.level = 1.55;
+
+        lmFurn = new BABYLON.Texture("./lightmaps/lm_furniture.jpg", scene, false, false);
+        lmFurn.coordinatesIndex = 1;
+        lmFurn.level = 1.55;
+
+        const matAtlasCache = new Map();
+        scene.meshes.forEach((m) => {
+          if (!m.material || m.name.startsWith("COL_")) return;
+          const atlas = m.metadata?.gltf?.extras?.lm_atlas || m.parent?.metadata?.gltf?.extras?.lm_atlas;
+          if (!atlas) return;
+          const lmTex = (atlas === "room") ? lmRoom : lmFurn;
+          // Clone material per atlas so room & furniture never share the wrong lightmap!
+          const key = m.material.uniqueId + "_" + atlas;
+          let mat = matAtlasCache.get(key);
+          if (!mat) {
+            mat = m.material.clone(m.material.name + "_" + atlas);
+            mat.lightmapTexture = lmTex;
+            mat.useLightmapAsShadowmap = false;
+            matAtlasCache.set(key, mat);
+          }
+          m.material = mat;
+        });
+      }
+
       // Helper: read exact world-space center of any loaded GLB mesh (100% immune to handedness/axis flips!)
       scene.meshes.forEach((m) => m.computeWorldMatrix(true));
       function meshCenter(name) {
@@ -176,17 +210,18 @@
       // Compute exact inward direction from the back window wall toward the room center (0, y, 0)
       const inFromWin = new BABYLON.Vector3(0 - winMid.x, 0, 0 - winMid.z).normalize();
 
-      // Disable raw glTF lights and build accurate Film Noir lights anchored to real fixtures!
+      // Disable raw glTF lights and build lightweight dynamic specular/accent lights
+      // (Cycles UV2 lightmaps provide the main path-traced GI + soft shadows; dynamic lights add live specular gleam on chrome/brass/glass!)
       scene.lights.slice().forEach((l) => l.dispose());
+      const dynScale = useLightmaps ? 0.24 : 1.0;
 
-      // 0. Subtle Warm/Cool Room Bounce (keeps shadows deep Film Noir without crushing corners to pure black)
+      // 0. Subtle Room Bounce (very faint when Cycles lightmaps are active so true path-traced shadows stay rich!)
       const hemi = new BABYLON.HemisphericLight("RoomBounce", new BABYLON.Vector3(0, 1, 0), scene);
-      hemi.diffuse = new BABYLON.Color3(0.62, 0.50, 0.36);
+      hemi.diffuse = new BABYLON.Color3(0.62, 0.54, 0.38);
       hemi.groundColor = new BABYLON.Color3(0.16, 0.22, 0.30);
-      hemi.intensity = 0.22;
+      hemi.intensity = useLightmaps ? 0.06 : 0.22;
 
-      // 1. Crisp Moonlight from OUTSIDE back-right shining diagonally toward front-left (Meche's chair -> desk -> armchair, matching Office1.webp!)
-      // Note: in Babylon's left-handed coords, Cross(Y, inFromWin) points LEFT when facing the back windows.
+      // 1. Crisp Moonlight (dynamic specular + blind highlight accent matching Cycles!)
       const leftOfWin = BABYLON.Vector3.Cross(BABYLON.Axis.Y, inFromWin).normalize();
       const moonDir = inFromWin.scale(0.76)
         .add(leftOfWin.scale(0.50))
@@ -195,26 +230,26 @@
       const moon = new BABYLON.DirectionalLight("NoirMoon", moonDir, scene);
       moon.position = winMid.subtract(moonDir.scale(7.5));
       moon.diffuse  = new BABYLON.Color3(0.38, 0.64, 1.0);
-      moon.specular = new BABYLON.Color3(0.48, 0.74, 1.0);
-      moon.intensity = 6.8;
+      moon.specular = new BABYLON.Color3(0.55, 0.78, 1.0);
+      moon.intensity = 6.8 * dynScale;
       moon.shadowMinZ = 1.0;
       moon.shadowMaxZ = 20.0;
 
-      // 2. Warm Golden-Yellow Chandelier Ceiling Glow (anchored directly above Chandelier_Tier1!)
+      // 2. Warm Golden-Yellow Chandelier Ceiling Glow (dynamic specular gleam on brass & chrome!)
       const chanCeil = new BABYLON.PointLight("ChanCeil", new BABYLON.Vector3(chanPos.x, chanPos.y + 0.24, chanPos.z), scene);
       chanCeil.diffuse  = new BABYLON.Color3(1.0, 0.84, 0.48);
       chanCeil.specular = new BABYLON.Color3(1.0, 0.88, 0.56);
-      chanCeil.intensity = 30.0;
+      chanCeil.intensity = 30.0 * dynScale;
       chanCeil.range = 10.5;
 
-      // 3. Warm Yellow-Gold Chandelier Down Fill (illuminates ochre plaster walls, pilaster, books, door & carpet!)
+      // 3. Warm Yellow-Gold Chandelier Down Fill
       const chanDown = new BABYLON.PointLight("ChanDown", new BABYLON.Vector3(chanPos.x, chanPos.y - 0.26, chanPos.z), scene);
       chanDown.diffuse  = new BABYLON.Color3(1.0, 0.88, 0.58);
       chanDown.specular = new BABYLON.Color3(0.95, 0.88, 0.65);
-      chanDown.intensity = 18.0;
+      chanDown.intensity = 18.0 * dynScale;
       chanDown.range = 13.0;
 
-      // 4. Warm Gooseneck Desk Lamp Pool (anchored directly underneath DeskLamp_Shade!)
+      // 4. Warm Gooseneck Desk Lamp Pool (live specular gleam on DOD flyers & steel rim!)
       const deskSpot = new BABYLON.SpotLight(
         "DeskLampSpot",
         new BABYLON.Vector3(lampPos.x, lampPos.y - 0.03, lampPos.z),
@@ -222,17 +257,17 @@
         Math.PI * 0.58, 3.2, scene
       );
       deskSpot.diffuse = new BABYLON.Color3(1.0, 0.86, 0.56);
-      deskSpot.intensity = 32.0;
+      deskSpot.intensity = 32.0 * dynScale;
       deskSpot.range = 3.8;
 
       // 4b. Soft Warm Bounce upward off the illuminated desk top
       const deskBounce = new BABYLON.PointLight("DeskWarmBounce", new BABYLON.Vector3(lampPos.x, lampPos.y - 0.14, lampPos.z), scene);
       deskBounce.diffuse = new BABYLON.Color3(1.0, 0.80, 0.48);
       deskBounce.specular = new BABYLON.Color3(0.3, 0.22, 0.12);
-      deskBounce.intensity = 4.5;
+      deskBounce.intensity = 4.5 * dynScale;
       deskBounce.range = 5.5;
 
-      // 5. Focused Warm Accent in front of the Art Deco Computer Console (anchored to Console_CRT_Drum!)
+      // 5. Focused Warm Accent in front of the Art Deco Computer Console
       const toCenterFromCrt = new BABYLON.Vector3(-crtPos.x, 0, -crtPos.z).normalize();
       const conLight = new BABYLON.PointLight(
         "ConsoleAccent",
@@ -240,27 +275,29 @@
         scene
       );
       conLight.diffuse = new BABYLON.Color3(1.0, 0.84, 0.56);
-      conLight.intensity = 8.5;
+      conLight.intensity = 8.5 * dynScale;
       conLight.range = 5.5;
 
-      // Crisp moonlight shadows through the Venetian blinds + desk & chairs!
-      const sg = new BABYLON.ShadowGenerator(2048, moon);
-      sg.usePercentageCloserFiltering = true;
-      sg.filteringQuality = BABYLON.ShadowGenerator.QUALITY_HIGH;
-      sg.bias = 0.0006;
-      sg.normalBias = 0.015;
-      scene.meshes.forEach((m) => {
-        if (!m.name.startsWith("COL_") && !m.name.includes("Skyline") && !m.name.includes("Twilight") && m.getTotalVertices() > 0) {
-          sg.addShadowCaster(m, false);
-        }
-      });
+      // Shadow generator only needed if lightmaps aren't active (Cycles already baked razor-clean soft shadows!)
+      if (!useLightmaps) {
+        const sg = new BABYLON.ShadowGenerator(2048, moon);
+        sg.usePercentageCloserFiltering = true;
+        sg.filteringQuality = BABYLON.ShadowGenerator.QUALITY_HIGH;
+        sg.bias = 0.0006;
+        sg.normalBias = 0.015;
+        scene.meshes.forEach((m) => {
+          if (!m.name.startsWith("COL_") && !m.name.includes("Skyline") && !m.name.includes("Twilight") && m.getTotalVertices() > 0) {
+            sg.addShadowCaster(m, false);
+          }
+        });
+      }
 
-      // Real-time Screen-Space Ambient Occlusion (SSAO2) for soft smooth corner shading!
+      // Subtle SSAO2 (light touch when Cycles path-traced AO is already baked into lightmaps!)
       if (BABYLON.SSAO2RenderingPipeline.IsSupported) {
         const ssao = new BABYLON.SSAO2RenderingPipeline("ssao", scene, { ssaoRatio: 0.5, blurRatio: 1.0 }, [camera]);
-        ssao.radius = 0.85;
-        ssao.totalStrength = 1.25;
-        ssao.base = 0.02;
+        ssao.radius = 0.65;
+        ssao.totalStrength = useLightmaps ? 0.35 : 1.25;
+        ssao.base = 0.05;
         ssao.expensiveBlur = true;
         ssao.samples = 16;
         ssao.maxZ = 30;
@@ -327,9 +364,9 @@
       let t = 0;
       scene.registerBeforeRender(() => {
         t += engine.getDeltaTime() * 0.001;
-        chanCeil.intensity = 30.0 + Math.sin(t * 1.3) * 0.8;
-        deskSpot.intensity = 32.0 + Math.sin(t * 2.1) * 0.6;
-        conLight.intensity = 8.5 + Math.sin(t * 5.5) * 0.25;
+        chanCeil.intensity = (30.0 + Math.sin(t * 1.3) * 0.8) * dynScale;
+        deskSpot.intensity = (32.0 + Math.sin(t * 2.1) * 0.6) * dynScale;
+        conLight.intensity = (8.5 + Math.sin(t * 5.5) * 0.25) * dynScale;
       });
 
       // =========================================================================
