@@ -149,14 +149,14 @@
         }
       });
 
-      // Load both 2K denoised Cycles Path-Traced Lightmaps on UV1 (TEXCOORD_1, invertY = false for glTF!)
-      const lmRoom = new BABYLON.Texture("./lightmaps/lm_room.jpg?v=2", scene, false, false);
+      // Load both 2K despeckled Cycles Path-Traced Lightmaps on UV1 (TEXCOORD_1, invertY = false for glTF!)
+      const lmRoom = new BABYLON.Texture("./lightmaps/lm_room.jpg?v=3", scene, false, false);
       lmRoom.coordinatesIndex = 1;
-      lmRoom.level = 1.05;
+      lmRoom.level = 1.35;
 
-      const lmFurn = new BABYLON.Texture("./lightmaps/lm_furniture.jpg?v=2", scene, false, false);
+      const lmFurn = new BABYLON.Texture("./lightmaps/lm_furniture.jpg?v=3", scene, false, false);
       lmFurn.coordinatesIndex = 1;
-      lmFurn.level = 1.05;
+      lmFurn.level = 1.35;
 
       const matAtlasCache = new Map();
       let boundCount = 0;
@@ -164,7 +164,6 @@
         if (!m.material || m.name.startsWith("COL_")) return;
         const atlas = m.metadata?.gltf?.extras?.lm_atlas || m.parent?.metadata?.gltf?.extras?.lm_atlas;
         if (!atlas) return;
-        // Safety check: ONLY bind lightmap if this mesh actually has UV2 (TEXCOORD_1)!
         if (!m.isVerticesDataPresent(BABYLON.VertexBuffer.UV2Kind)) return;
         const lmTex = (atlas === "room") ? lmRoom : lmFurn;
         const key = m.material.uniqueId + "_" + atlas;
@@ -172,32 +171,41 @@
         if (!mat) {
           mat = m.material.clone(m.material.name + "_" + atlas);
           mat.lightmapTexture = lmTex;
-          mat.useLightmapAsShadowmap = false;
+          // CRITICAL: useLightmapAsShadowmap = true MULTIPLIES albedo * Cycles lightmap (never washes colors white!)
+          mat.useLightmapAsShadowmap = true;
           matAtlasCache.set(key, mat);
         }
         m.material = mat;
         boundCount++;
       });
-      console.log("Cycles UV2 lightmaps bound to", boundCount, "primitives.");
+      console.log("Cycles UV2 multiplicative lightmaps bound to", boundCount, "primitives.");
 
-      // Clear raw glTF lights and add SPECULAR-ONLY dynamic lights (diffuse = 0 so Cycles lightmaps are 100% pure!)
+      // Clear raw glTF lights:
+      // 1) Pure neutral white HemisphericLight provides the base diffuse carrier that Cycles lightmaps multiply cleanly against!
+      // 2) Specular-only point/dir lights add live metallic gleam on chrome, brass, glass & DOD flyers as you walk!
       scene.lights.slice().forEach((l) => l.dispose());
+
+      const baseCarrier = new BABYLON.HemisphericLight("BaseCarrier", new BABYLON.Vector3(0, 1, 0), scene);
+      baseCarrier.diffuse     = new BABYLON.Color3(1.0, 1.0, 1.0);
+      baseCarrier.groundColor = new BABYLON.Color3(0.95, 0.95, 0.95);
+      baseCarrier.specular    = new BABYLON.Color3(0.0, 0.0, 0.0);
+      baseCarrier.intensity   = 1.25;
 
       const specChan = new BABYLON.PointLight("SpecChan", new BABYLON.Vector3(0.35, 2.95, -0.15), scene);
       specChan.diffuse  = new BABYLON.Color3(0.0, 0.0, 0.0);
       specChan.specular = new BABYLON.Color3(1.0, 0.86, 0.54);
-      specChan.intensity = 22.0;
+      specChan.intensity = 24.0;
       specChan.range = 12.0;
 
       const specMoon = new BABYLON.DirectionalLight("SpecMoon", new BABYLON.Vector3(-0.45, -0.45, -0.75).normalize(), scene);
       specMoon.diffuse  = new BABYLON.Color3(0.0, 0.0, 0.0);
       specMoon.specular = new BABYLON.Color3(0.45, 0.72, 1.0);
-      specMoon.intensity = 2.4;
+      specMoon.intensity = 2.6;
 
       const specLamp = new BABYLON.PointLight("SpecLamp", new BABYLON.Vector3(1.04, 1.05, 0.90), scene);
       specLamp.diffuse  = new BABYLON.Color3(0.0, 0.0, 0.0);
       specLamp.specular = new BABYLON.Color3(1.0, 0.88, 0.60);
-      specLamp.intensity = 10.0;
+      specLamp.intensity = 12.0;
       specLamp.range = 4.0;
 
       // Subtle ACES Filmic Post-Processing + GlowLayer
