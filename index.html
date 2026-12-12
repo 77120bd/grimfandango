@@ -62,14 +62,9 @@
     scene.clearColor = new BABYLON.Color4(0.02, 0.03, 0.05, 1.0);
     scene.collisionsEnabled = true;
 
-    // Dark Film Noir ambient + low reflection env so shadows stay deep and moody
+    // Pure Film Noir ambient — NO studio.env softboxes so the CRT glass has zero fake studio light reflections!
     scene.ambientColor = new BABYLON.Color3(0.015, 0.018, 0.024);
-    scene.createDefaultEnvironment({
-      createGround: false,
-      createSkybox: false,
-      environmentTexture: "https://assets.babylonjs.com/environments/studio.env"
-    });
-    scene.environmentIntensity = 0.09;
+    scene.environmentTexture = null;
 
     // First-Person Walking Camera (Blender X -> Babylon X, Blender Y -> Babylon -Z, Blender Z -> Babylon Y)
     // Start inside Manny's office near the entrance, looking across the desk & computer
@@ -241,15 +236,132 @@
       pipeline.imageProcessingEnabled = true;
       pipeline.imageProcessing.toneMappingEnabled = true;
       pipeline.imageProcessing.toneMappingType = BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
-      pipeline.imageProcessing.exposure = 1.12;
-      pipeline.imageProcessing.contrast = 1.18;
+      pipeline.imageProcessing.exposure = 1.15;
+      pipeline.imageProcessing.contrast = 1.16;
       pipeline.imageProcessing.vignetteEnabled = true;
-      pipeline.imageProcessing.vignetteWeight = 1.9;
+      pipeline.imageProcessing.vignetteWeight = 1.8;
       pipeline.imageProcessing.vignetteStretch = 0.35;
       pipeline.bloomEnabled = true;
-      pipeline.bloomThreshold = 0.78;
-      pipeline.bloomWeight = 0.38;
+      pipeline.bloomThreshold = 0.72;
+      pipeline.bloomWeight = 0.45;
       pipeline.bloomKernel = 56;
+
+      // Soft Cinematic GlowLayer for chandelier rings, desk bulb, red LED & orange CRT screen
+      const glow = new BABYLON.GlowLayer("noirGlow", scene, { blurKernelSize: 48 });
+      glow.intensity = 0.7;
+
+      // Helper: create soft radial/vertical gradient texture on an offscreen canvas
+      function makeBeamTexture(r, g, b) {
+        const c = document.createElement("canvas");
+        c.width = 128; c.height = 256;
+        const ctx = c.getContext("2d");
+        const grad = ctx.createLinearGradient(0, 0, 0, 256);
+        grad.addColorStop(0.0,  `rgba(${r},${g},${b},0.0)`);
+        grad.addColorStop(0.15, `rgba(${r},${g},${b},0.55)`);
+        grad.addColorStop(0.65, `rgba(${r},${g},${b},0.22)`);
+        grad.addColorStop(1.0,  `rgba(${r},${g},${b},0.0)`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 128, 256);
+        // Soft horizontal fade at edges
+        ctx.globalCompositeOperation = "destination-in";
+        const hgrad = ctx.createLinearGradient(0, 0, 128, 0);
+        hgrad.addColorStop(0.0, "rgba(0,0,0,0)");
+        hgrad.addColorStop(0.25, "rgba(0,0,0,1)");
+        hgrad.addColorStop(0.75, "rgba(0,0,0,1)");
+        hgrad.addColorStop(1.0, "rgba(0,0,0,0)");
+        ctx.fillStyle = hgrad;
+        ctx.fillRect(0, 0, 128, 256);
+        const dt = new BABYLON.DynamicTexture("beamTex", c, scene, false);
+        dt.hasAlpha = true;
+        dt.update();
+        return dt;
+      }
+
+      // Volumetric Blue Moonlight Shafts streaming diagonally through both back windows!
+      const moonBeamMat = new BABYLON.StandardMaterial("MoonBeamMat", scene);
+      moonBeamMat.emissiveTexture = makeBeamTexture(90, 165, 255);
+      moonBeamMat.opacityTexture  = moonBeamMat.emissiveTexture;
+      moonBeamMat.disableLighting = true;
+      moonBeamMat.backFaceCulling = false;
+      moonBeamMat.alpha = 0.14;
+      moonBeamMat.alphaMode = BABYLON.Engine.ALPHA_ADD;
+      moonBeamMat.needDepthPrePass = false;
+
+      [-1.35, 1.35].forEach((wx, idx) => {
+        const beam = BABYLON.MeshBuilder.CreateCylinder(`MoonShaft_${idx}`, {
+          height: 4.8, diameterTop: 1.05, diameterBottom: 2.35, tessellation: 20, openEnded: true
+        }, scene);
+        beam.position = new BABYLON.Vector3(wx - 0.52, 1.35, -1.65);
+        beam.rotation = new BABYLON.Vector3(0.78, 0.22, -0.24);
+        beam.material = moonBeamMat;
+        beam.isPickable = false;
+        beam.checkCollisions = false;
+        beam.renderingGroupId = 1;
+      });
+
+      // Soft Warm Volumetric Cone under the Gooseneck Desk Lamp!
+      const lampBeamMat = new BABYLON.StandardMaterial("LampBeamMat", scene);
+      lampBeamMat.emissiveTexture = makeBeamTexture(255, 215, 130);
+      lampBeamMat.opacityTexture  = lampBeamMat.emissiveTexture;
+      lampBeamMat.disableLighting = true;
+      lampBeamMat.backFaceCulling = false;
+      lampBeamMat.alpha = 0.13;
+      lampBeamMat.alphaMode = BABYLON.Engine.ALPHA_ADD;
+
+      const lampCone = BABYLON.MeshBuilder.CreateCylinder("DeskLampCone", {
+        height: 0.42, diameterTop: 0.18, diameterBottom: 0.68, tessellation: 20, openEnded: true
+      }, scene);
+      lampCone.position = new BABYLON.Vector3(-1.04, 0.90, -0.90);
+      lampCone.material = lampBeamMat;
+      lampCone.isPickable = false;
+      lampCone.checkCollisions = false;
+      lampCone.renderingGroupId = 1;
+
+      // Floating Film Noir Dust Motes drifting lazily through the moonlight & lamp beams
+      const moteCanvas = document.createElement("canvas");
+      moteCanvas.width = 32; moteCanvas.height = 32;
+      const mctx = moteCanvas.getContext("2d");
+      const mg = mctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+      mg.addColorStop(0.0, "rgba(255,245,220,1.0)");
+      mg.addColorStop(0.4, "rgba(180,215,255,0.45)");
+      mg.addColorStop(1.0, "rgba(180,215,255,0.0)");
+      mctx.fillStyle = mg;
+      mctx.fillRect(0, 0, 32, 32);
+      const moteTex = new BABYLON.DynamicTexture("moteTex", moteCanvas, scene, false);
+      moteTex.hasAlpha = true;
+      moteTex.update();
+
+      const dust = new BABYLON.ParticleSystem("NoirDust", 160, scene);
+      dust.particleTexture = moteTex;
+      dust.emitter = new BABYLON.Vector3(-0.3, 1.8, -0.4);
+      dust.minEmitBox = new BABYLON.Vector3(-2.6, -1.2, -2.6);
+      dust.maxEmitBox = new BABYLON.Vector3( 2.6,  1.2,  2.6);
+      dust.color1 = new BABYLON.Color4(0.65, 0.80, 1.0, 0.32);
+      dust.color2 = new BABYLON.Color4(1.0, 0.88, 0.65, 0.28);
+      dust.colorDead = new BABYLON.Color4(0.4, 0.5, 0.7, 0.0);
+      dust.minSize = 0.008;
+      dust.maxSize = 0.022;
+      dust.minLifeTime = 6.0;
+      dust.maxLifeTime = 12.0;
+      dust.emitRate = 18;
+      dust.blendMode = BABYLON.ParticleSystem.BLENDMODE_ADD;
+      dust.gravity = new BABYLON.Vector3(0.0, -0.004, 0.0);
+      dust.direction1 = new BABYLON.Vector3(-0.04, -0.02, -0.04);
+      dust.direction2 = new BABYLON.Vector3( 0.04,  0.03,  0.04);
+      dust.minEmitPower = 0.015;
+      dust.maxEmitPower = 0.04;
+      dust.updateSpeed = 0.008;
+      dust.start();
+
+      // Subtle living light animation (gentle chandelier warmth breathing + faint CRT hum)
+      let t = 0;
+      scene.registerBeforeRender(() => {
+        t += engine.getDeltaTime() * 0.001;
+        chanCeil.intensity = 22.0 + Math.sin(t * 1.3) * 0.7 + Math.sin(t * 3.7) * 0.3;
+        deskSpot.intensity = 30.0 + Math.sin(t * 2.1) * 0.6;
+        conLight.intensity = 9.0 + Math.sin(t * 5.5) * 0.35 + Math.sin(t * 13.0) * 0.15;
+        moonBeamMat.alpha = 0.13 + Math.sin(t * 0.5) * 0.015;
+      });
 
       pickBtn.style.display = "none";
       statusEl.textContent = "Ready! Click Enter Office to walk around (WASD + Mouse).";
