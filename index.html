@@ -161,7 +161,8 @@
       // CYCLES PATH-TRACED UV2 LIGHTMAPS (lm_room.jpg & lm_furniture.jpg)
       // Binds baked Cycles ray-traced GI + soft shadows to UV1 (TEXCOORD_1)!
       // =========================================================================
-      const useLightmaps = (window.location.protocol !== "file:");
+      // Disable external UV2 lightmaps until TEXCOORD_1 is explicitly exported by glTF
+      const useLightmaps = false;
       let lmRoom = null, lmFurn = null;
       if (useLightmaps) {
         lmRoom = new BABYLON.Texture("./lightmaps/lm_room.jpg", scene, false, false);
